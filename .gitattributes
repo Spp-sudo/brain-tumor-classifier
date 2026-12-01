@@ -1,0 +1,4 @@
+# Track model weights with Git LFS. GitHub rejects files over 100 MB in a
+# normal Git object, and the SigLIP checkpoint is ~371 MB.
+*.safetensors filter=lfs diff=lfs merge=lfs -text
+*.pt filter=lfs diff=lfs merge=lfs -text

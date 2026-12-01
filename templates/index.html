@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Educational brain tumor MRI classification demo comparing a custom CNN and a fine-tuned SigLIP model.">
+  <title>Brain Tumor MRI Classifier · Educational Demo</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body data-max-upload-mb="{{ max_upload_mb }}">
+  <div class="disclaimer" role="alert">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+    </svg>
+    <span><strong>Educational demo only.</strong> For educational/demo purposes only. Not a medical device and not for diagnosis. Consult a qualified clinician.</span>
+  </div>
+
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5a3 3 0 0 0-3 3v.2A3.8 3.8 0 0 0 6.5 12a3.8 3.8 0 0 0 2.5 3.8V16a3 3 0 0 0 6 0v-.2a3.8 3.8 0 0 0 2.5-3.8A3.8 3.8 0 0 0 15 8.2V8a3 3 0 0 0-3-3Z"/>
+          <path d="M12 5v14"/><path d="M9 9.5h6"/><path d="M9 14.5h6"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Brain Tumor MRI Classifier</h1>
+        <p class="subtitle">Compare a custom CNN with a fine-tuned SigLIP model</p>
+      </div>
+    </div>
+    <div id="health-pill" class="health-pill" title="Model and device status">
+      <span class="health-dot"></span>
+      <span id="health-text">Checking models…</span>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="workspace" aria-label="Upload and classify">
+      <div class="panel upload-panel">
+        <div class="panel-heading">
+          <span class="step">1</span>
+          <div>
+            <h2>Upload an MRI image</h2>
+            <p class="muted">Drag and drop an image, or click to browse.</p>
+          </div>
+        </div>
+
+        <div id="drop-zone" class="drop-zone" role="button" tabindex="0"
+             aria-label="Upload an MRI image. Drag and drop or press Enter to browse.">
+          <input id="file-input" type="file" accept=".jpg,.jpeg,.png,.bmp,.webp,image/jpeg,image/png,image/bmp,image/webp" hidden>
+          <div id="drop-prompt" class="drop-prompt">
+            <div class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v13"/>
+              </svg>
+            </div>
+            <p><strong>Drop your MRI image here</strong></p>
+            <p class="muted">or <span class="browse-link">browse files</span> · max {{ max_upload_mb }} MB</p>
+            <p class="file-types">{{ allowed_extensions }}</p>
+          </div>
+          <div id="preview-wrap" class="preview-wrap" hidden>
+            <img id="preview-image" class="preview-image" alt="Preview of the selected MRI image">
+            <div class="preview-meta">
+              <span id="preview-name" class="preview-name"></span>
+              <span id="preview-details" class="muted"></span>
+            </div>
+          </div>
+        </div>
+
+        <fieldset class="model-fieldset">
+          <legend><span class="step">2</span> Choose a model</legend>
+          <div class="segmented">
+            <label class="model-option">
+              <input type="radio" name="model" value="cnn">
+              <span class="model-option-body">
+                <strong>Custom CNN</strong>
+                <small>160 × 160 · grayscale</small>
+              </span>
+            </label>
+            <label class="model-option">
+              <input type="radio" name="model" value="siglip">
+              <span class="model-option-body">
+                <strong>SigLIP</strong>
+                <small>224 × 224 · RGB</small>
+              </span>
+            </label>
+            <label class="model-option">
+              <input type="radio" name="model" value="both" checked>
+              <span class="model-option-body">
+                <strong>Both</strong>
+                <small>Compare results</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="actions">
+          <button id="analyze-btn" class="btn btn-primary" type="button" disabled>
+            <span class="btn-label">Analyze image</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+          <button id="clear-btn" class="btn btn-secondary" type="button" disabled>Clear</button>
+        </div>
+        <p class="privacy-note">Images are processed in memory and are never saved by this demo.</p>
+      </div>
+
+      <aside class="panel info-panel">
+        <h2>About these models</h2>
+        <p class="muted">
+          Both classifiers were trained on the same four classes and are compared
+          here without sharing preprocessing.
+        </p>
+
+        <div id="model-meta" class="model-meta" aria-live="polite">
+          <div class="meta-row"><span class="meta-label">Loading model details…</span></div>
+        </div>
+
+        <div class="callout callout-warning">
+          <strong>Known limitation</strong>
+          <p>The CNN has lower recall on <em>Glioma</em> (~82%), so some Glioma cases may be misclassified as Meningioma.</p>
+        </div>
+
+        <div class="callout">
+          <strong>Agreement is not certainty</strong>
+          <p>When both models agree, they can still be wrong. A disagreement is a signal to be extra cautious, not a diagnosis.</p>
+        </div>
+
+        <div class="class-list">
+          <span class="class-chip">Glioma</span>
+          <span class="class-chip">Meningioma</span>
+          <span class="class-chip">No Tumor</span>
+          <span class="class-chip">Pituitary</span>
+        </div>
+      </aside>
+    </section>
+
+    <section id="status-region" class="status-region" aria-live="polite" aria-atomic="true">
+      <div id="loading-state" class="loading-card" hidden>
+        <span class="spinner spinner-large" aria-hidden="true"></span>
+        <div>
+          <strong>Analyzing image…</strong>
+          <p id="loading-detail" class="muted">Running model inference.</p>
+        </div>
+      </div>
+      <div id="error-box" class="alert alert-error" role="alert" hidden></div>
+    </section>
+
+    <section id="results-section" class="results-section" hidden aria-labelledby="results-title">
+      <div class="results-heading">
+        <div>
+          <h2 id="results-title">Results</h2>
+          <p id="results-subtitle" class="muted"></p>
+        </div>
+        <span id="low-confidence-badge" class="badge badge-warning" hidden>Low confidence</span>
+      </div>
+
+      <div id="agreement-banner" class="agreement-banner" hidden></div>
+      <div id="results-grid" class="results-grid"></div>
+
+      <p class="results-footnote">
+        Probabilities are softmax outputs from each model and are not calibrated clinical risks.
+        Do not use this output to make medical decisions.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p><strong>For educational/demo purposes only. Not a medical device and not for diagnosis. Consult a qualified clinician.</strong></p>
+    <p class="muted">Built with PyTorch, Hugging Face Transformers, and FastAPI.</p>
+  </footer>
+</body>
+</html>

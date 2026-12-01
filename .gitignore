@@ -1,0 +1,29 @@
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local uploads / user data if the app is extended to persist files
+uploads/
+uploaded/
+*.upload
+
+# Environment and editor files
+.env
+.env.*
+.DS_Store
+.idea/
+.vscode/
+
+# Model weights are tracked with Git LFS (see .gitattributes), not ignored.
+# This keeps the bundled CNN and SigLIP checkpoints available so the demo runs
+# out of the box while staying under GitHub's normal file-size limit.
